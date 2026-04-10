@@ -1,0 +1,13 @@
+[runtime]
+backend = "cpu"
+
+[tracking]
+event_crop_margin = 8
+
+[training.stage1]
+epochs = 2
+batch_size = 2
+
+[training.stage2]
+epochs = 1
+batch_size = 2

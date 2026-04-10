@@ -1,0 +1,62 @@
+[project]
+name = "anima_borzoi"
+codename = "BORZOI"
+wave = 10
+theme = "WARDOG"
+
+[paper]
+title = "A Tri-Modal Dataset and a Baseline System for Tracking Unmanned Aerial Vehicles"
+arxiv_id = "2511.18344"
+benchmark = "https://xuefeng-zhu5.github.io/MM-UAV/"
+baseline_repo = "https://github.com/JJGU2291/MM-UAV-Benchmark"
+evaluation_repo = "https://github.com/JJGU2291/MM-UAV-Evaluation-ToolKit"
+
+[runtime]
+backend = "auto"
+device_precision = "fp32"
+
+[detector]
+family = "yolo26"
+variant = "yolo26m"
+checkpoint = "yolo26m.pt"
+imgsz = 640
+num_classes = 1
+
+[alignment]
+strategy = "stn"
+channels = 256
+grid_limit = 0.25
+
+[tracking]
+track_high_thresh = 0.3
+new_track_thresh = 0.7
+iou_threshold = 0.9
+appearance_threshold = 0.2
+motion_threshold = 0.2
+event_crop_margin = 20
+
+[training.stage1]
+epochs = 100
+optimizer = "sgd"
+learning_rate = 0.005
+momentum = 0.9
+batch_size = 32
+augment = true
+
+[training.stage2]
+epochs = 50
+optimizer = "adamw"
+learning_rate = 0.005
+batch_size = 32
+augment = false
+freeze_backbone = true
+
+[paths]
+dataset_volume = "/Volumes/AIFlowDev/RobotFlowLabs/datasets"
+papers = "papers"
+mm_uav_root = ""
+visdrone_root = "/Volumes/AIFlowDev/RobotFlowLabs/datasets/wave10_staging/visdrone"
+uavdt_root = ""
+dronevehicle_root = ""
+seadronessee_root = ""
+mega_uav_root = ""

@@ -1,0 +1,34 @@
+[detector]
+family = "yolox"
+variant = "yolox_s"
+checkpoint = ""
+imgsz = 640
+
+[alignment]
+strategy = "stn"
+channels = 256
+grid_limit = 0.25
+
+[tracking]
+track_high_thresh = 0.3
+new_track_thresh = 0.7
+iou_threshold = 0.9
+appearance_threshold = 0.2
+motion_threshold = 0.2
+event_crop_margin = 20
+
+[training.stage1]
+epochs = 100
+optimizer = "sgd"
+learning_rate = 0.005
+momentum = 0.9
+batch_size = 32
+augment = true
+
+[training.stage2]
+epochs = 50
+optimizer = "adamw"
+learning_rate = 0.005
+batch_size = 32
+augment = false
+freeze_backbone = true

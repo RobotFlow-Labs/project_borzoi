@@ -81,9 +81,16 @@ Current script is a check-first manifest helper only. Do not enable network down
 - [x] Generate ANIMA PRD suite in `prds/`
 - [x] Generate task suite in `tasks/`
 - [x] Implement Phase 1 bootstrap scaffold
-- [ ] Implement Phase 2: reproduce on MM-UAV / reference dataset
+- [x] Implement PRD-02 core model (detector adapter, dataloader, training scaffolds)
+- [x] Implement PRD-03 inference runtime + stream predictor
+- [x] Implement PRD-04 eval metrics (MOTA/IDF1/HOTA/IDs + paper deltas)
+- [x] Implement PRD-05 FastAPI serving + dual Docker + anima_module.yaml
+- [x] Implement PRD-06 ROS2 node adapter (rclpy optional) + launch description
+- [x] Implement PRD-07 export pipeline (pth/safetensors/ONNX/TensorRT shim)
+- [x] Add hero page (assets/hero.html + hero.png) with ANIMA brand colors
+- [ ] Implement Phase 2: reproduce on MM-UAV / reference dataset (BLOCKED — GPU queue busy with NIGHTHAWK mega build)
 - [ ] Implement Phase 3: adapt to our hardware and internal UAV data
-- [ ] Implement Phase 4: integration (ROS2 + Simulator + Docker)
+- [ ] Implement Phase 4: integration (ROS2 + Simulator + Docker live)
 
 ## 7. Red Flags For CTO Review
 
@@ -104,3 +111,4 @@ Current script is a check-first manifest helper only. Do not enable network down
 |------|-------|---------------|------|
 | 2026-04-10 | ANIMA Research Agent | Project scaffolded, mandatory docs created | Read paper, verify, clone repo |
 | 2026-04-10 | Codex BORZOI | Verified paper/site/repos, documented red flags, generated PRD/task suite, implemented bootstrap scaffold adapted toward `yolo26` | Acquire missing datasets, wire `yolo26` detector backend, reproduce stage-1 then stage-2 training |
+| 2026-04-11 | Claude Opus 4.6 (anima-autopilot) | Implemented PRD-02..PRD-07 in 5 small commits (detector adapter + dataloader + training scaffolds, tri-modal inference runtime, MOTA/IDF1/HOTA metrics, FastAPI serve + dual Docker, ROS2 node + export + hero). 26/26 tests green. No training run (GPUs committed to NIGHTHAWK mega build). | Wait for GPU window, acquire MM-UAV dataset, run stage-1/stage-2 training, push weights to HF |

@@ -1,0 +1,43 @@
+services:
+  borzoi-cuda:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.cuda
+    image: anima-borzoi:cuda
+    environment:
+      BORZOI_HOST: "0.0.0.0"
+      BORZOI_PORT: "8080"
+      ANIMA_BACKEND: "cuda"
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  borzoi-mlx:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.mlx
+    image: anima-borzoi:mlx
+    environment:
+      BORZOI_HOST: "0.0.0.0"
+      BORZOI_PORT: "8080"
+      ANIMA_BACKEND: "mlx"
+    ports:
+      - "8081:8080"
+    profiles:
+      - mac
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

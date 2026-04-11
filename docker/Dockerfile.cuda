@@ -1,0 +1,32 @@
+FROM nvidia/cuda:12.8.0-runtime-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    BORZOI_HOST=0.0.0.0 \
+    BORZOI_PORT=8080
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 python3.11-venv python3.11-dev \
+    python3-pip libgl1 libglib2.0-0 curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml /app/pyproject.toml
+COPY src /app/src
+COPY configs /app/configs
+
+RUN python3.11 -m venv /opt/venv && \
+    /opt/venv/bin/pip install --no-cache-dir --upgrade pip && \
+    /opt/venv/bin/pip install --no-cache-dir \
+      --index-url https://download.pytorch.org/whl/cu128 \
+      torch==2.11.0 torchvision==0.26.0 && \
+    /opt/venv/bin/pip install --no-cache-dir -e ".[dev]" fastapi uvicorn
+
+ENV PATH=/opt/venv/bin:$PATH
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD curl -fsS http://localhost:8080/health || exit 1
+
+CMD ["python", "-m", "anima_borzoi.serve"]

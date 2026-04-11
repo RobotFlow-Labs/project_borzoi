@@ -16,7 +16,10 @@ COPY src /app/src
 COPY configs /app/configs
 
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -e ".[dev,mlx]" fastapi uvicorn
+    pip install --no-cache-dir -e ".[serve,mlx]"
+
+RUN useradd -m -u 1000 borzoi && chown -R borzoi:borzoi /app
+USER borzoi
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

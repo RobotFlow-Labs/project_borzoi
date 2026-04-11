@@ -63,9 +63,15 @@ def configure_stage(
     name: str,
 ) -> StageArtifacts:
     if stage.freeze_backbone:
+        fusion = getattr(model, "fusion", None)
+        if fusion is None:
+            raise AttributeError(
+                "freeze_backbone=True requires the model to expose a 'fusion' "
+                "submodule that stays trainable (stage 2 paper spec)."
+            )
         for param in model.parameters():
             param.requires_grad_(False)
-        for param in getattr(model, "fusion", model).parameters():
+        for param in fusion.parameters():
             param.requires_grad_(True)
     trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = build_optimizer(trainable, stage)

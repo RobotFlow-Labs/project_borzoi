@@ -46,10 +46,18 @@ class GroundTruthRow:
 
 
 def _sorted_frames(directory: Path, extensions: tuple[str, ...]) -> list[Path]:
-    frames: list[Path] = []
+    frames: set[Path] = set()
     for ext in extensions:
-        frames.extend(sorted(directory.glob(f"*{ext}")))
-    return sorted(set(frames))
+        frames.update(directory.glob(f"*{ext}"))
+
+    def _key(path: Path) -> tuple[int, str]:
+        stem = path.stem
+        try:
+            return (0, f"{int(stem):020d}")
+        except ValueError:
+            return (1, stem)
+
+    return sorted(frames, key=_key)
 
 
 def _read_image(path: Path) -> np.ndarray:

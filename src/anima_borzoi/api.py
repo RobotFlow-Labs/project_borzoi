@@ -15,12 +15,13 @@ responds 200 so health checks pass during CI.
 from __future__ import annotations
 
 import base64
+import binascii
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from .config import BorzoiConfig, load_config
@@ -53,7 +54,10 @@ def _decode_png(payload: str) -> np.ndarray:
         import cv2
     except ImportError as exc:  # pragma: no cover
         raise HTTPException(status_code=500, detail="opencv missing") from exc
-    raw = base64.b64decode(payload)
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=f"invalid base64: {exc}") from exc
     arr = np.frombuffer(raw, dtype=np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_UNCHANGED)
     if img is None:
@@ -94,11 +98,22 @@ def create_app(config: BorzoiConfig | None = None, weights_root: Path | None = N
         )
 
     @app.get("/ready", response_model=HealthResponse)
-    def ready() -> HealthResponse:
+    def ready(response: Response) -> HealthResponse:
+        # Ready is stricter than health: we only report ready when a real
+        # detector checkpoint is loaded. Dry-run mode returns 503 so upstream
+        # load balancers can keep the pod out of rotation until weights land.
+        if runtime.detector.dry_run:
+            response.status_code = 503
+            return HealthResponse(
+                status="degraded:dry-run",
+                backend=runtime.device.backend,
+                dry_run=True,
+                version="0.3.0",
+            )
         return HealthResponse(
             status="ready",
             backend=runtime.device.backend,
-            dry_run=runtime.detector.dry_run,
+            dry_run=False,
             version="0.3.0",
         )
 
@@ -118,4 +133,12 @@ def create_app(config: BorzoiConfig | None = None, weights_root: Path | None = N
     return app
 
 
-app = create_app()
+def get_app() -> FastAPI:
+    """Lazy factory for ASGI deployments.
+
+    Module-level instantiation was removed to keep test collection and
+    unrelated imports cheap. ASGI runners should point at
+    ``anima_borzoi.api:get_app`` instead of ``:app``.
+    """
+
+    return create_app()

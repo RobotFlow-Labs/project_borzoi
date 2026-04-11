@@ -21,9 +21,13 @@ RUN python3.11 -m venv /opt/venv && \
     /opt/venv/bin/pip install --no-cache-dir \
       --index-url https://download.pytorch.org/whl/cu128 \
       torch==2.11.0 torchvision==0.26.0 && \
-    /opt/venv/bin/pip install --no-cache-dir -e ".[dev]" fastapi uvicorn
+    /opt/venv/bin/pip install --no-cache-dir -e ".[serve]"
 
 ENV PATH=/opt/venv/bin:$PATH
+
+RUN useradd -m -u 1000 borzoi && \
+    chown -R borzoi:borzoi /app /opt/venv
+USER borzoi
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

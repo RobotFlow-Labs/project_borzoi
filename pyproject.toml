@@ -40,3 +40,6 @@ anima-borzoi = "anima_borzoi.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/anima_borzoi"]
+
+[tool.uv]
+extra-index-url = ["https://download.pytorch.org/whl/cu128"]

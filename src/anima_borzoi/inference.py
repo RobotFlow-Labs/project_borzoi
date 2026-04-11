@@ -70,13 +70,15 @@ def _iou(box_a: tuple[float, float, float, float], box_b: tuple[float, float, fl
     return inter / denom
 
 
-@dataclass(slots=True)
+@dataclass
 class InferenceRuntime:
     config: BorzoiConfig
     core: BootstrapTriModalCore
     detector: Yolo26DetectorAdapter
     device: DeviceInfo
     tracks: list[TrackState] = field(default_factory=list)
+    last_fused_rgb: torch.Tensor | None = None
+    last_fused_ir: torch.Tensor | None = None
     _next_id: int = 1
 
     @classmethod
@@ -126,6 +128,7 @@ class InferenceRuntime:
         association: AssociationResult,
         motion: EventMotionEmbedding,
     ) -> None:
+        matched_track_indices: set[int] = set()
         for track_idx, det_idx in association.matches:
             det = detections[det_idx]
             track = self.tracks[track_idx]
@@ -134,6 +137,7 @@ class InferenceRuntime:
             track.hits += 1
             track.age = 0
             track.motion = motion
+            matched_track_indices.add(track_idx)
 
         spawn_threshold = self.config.tracking.new_track_thresh
         for det_idx in association.unmatched_cols:
@@ -150,13 +154,18 @@ class InferenceRuntime:
             )
             self._next_id += 1
 
-        # age and cull
-        for track in self.tracks:
-            track.age += 1
+        # Age only unmatched (lost) tracks — matched tracks stay at age 0.
+        for idx, track in enumerate(self.tracks):
+            if idx not in matched_track_indices:
+                track.age += 1
         self.tracks = [t for t in self.tracks if t.age < 30]
 
     def step(self, frame_index: int, rgb: np.ndarray, ir: np.ndarray, event: np.ndarray | None) -> FrameOutput:
-        self._fuse_features(rgb, ir)
+        fused_rgb, fused_ir = self._fuse_features(rgb, ir)
+        # Fused features are exposed via last_fused_* so downstream cost
+        # functions or ROS2 consumers can reuse them without re-running the core.
+        self.last_fused_rgb = fused_rgb
+        self.last_fused_ir = fused_ir
         output = self.detector.detect_pair(rgb, ir)
         primary = output.rgb if output.rgb else output.ir
         motion = (
@@ -176,4 +185,6 @@ class InferenceRuntime:
 
     def reset(self) -> None:
         self.tracks.clear()
+        self.last_fused_rgb = None
+        self.last_fused_ir = None
         self._next_id = 1

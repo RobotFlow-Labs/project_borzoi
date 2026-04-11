@@ -30,6 +30,22 @@ def test_stage2_freezes_backbone_but_keeps_fusion_trainable():
     assert artifacts.name == "stage2"
 
 
+def test_freeze_backbone_raises_when_fusion_missing():
+    import pytest
+    from torch import nn
+
+    from anima_borzoi.training import configure_stage
+
+    class NoFusionModel(nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.stem = nn.Conv2d(3, 4, 3)
+
+    config = load_config()
+    with pytest.raises(AttributeError):
+        configure_stage(NoFusionModel(), config.training.stage2, steps_per_epoch=1, name="stage2")
+
+
 def test_describe_plan_matches_paper():
     plan = describe_plan(load_config())
     assert plan["stage1"]["epochs"] == 100

@@ -117,6 +117,7 @@ def compute_metrics(
     gt_list = sorted(list(gt), key=lambda f: f.frame)
     pred_list = sorted(list(pred), key=lambda f: f.frame)
     pred_by_frame = {p.frame: p for p in pred_list}
+    gt_frames_seen = {f.frame for f in gt_list}
 
     tp = fp = fn = id_switches = 0
     gt_count = 0
@@ -132,6 +133,10 @@ def compute_metrics(
         pred_frame = pred_by_frame.get(gt_frame.frame)
         if pred_frame is None:
             fn += len(gt_frame.objects)
+            # A GT that disappears on this frame should not carry its
+            # previous pred binding forward when it re-appears.
+            for gid in gt_frame.objects:
+                last_gt_to_pred.pop(gid, None)
             continue
         for pid in pred_frame.objects:
             pred_track_lengths[pid] = pred_track_lengths.get(pid, 0) + 1
@@ -146,10 +151,32 @@ def compute_metrics(
             if gid in last_gt_to_pred and last_gt_to_pred[gid] != pid:
                 id_switches += 1
             last_gt_to_pred[gid] = pid
+        # Clear lost-track bindings for GT objects that went unmatched this frame.
+        for gid in gt_frame.objects:
+            if gid not in matched_gt:
+                last_gt_to_pred.pop(gid, None)
+
+    # Count pred frames outside the GT range as pure false positives.
+    for pred_frame in pred_list:
+        if pred_frame.frame not in gt_frames_seen:
+            fp += len(pred_frame.objects)
 
     mota = 1.0 - (fn + fp + id_switches) / max(gt_count, 1)
 
-    idtp = sum(id_pair_counts.values())
+    # IDF1: greedy best GT->pred assignment. Each GT ID binds to the single
+    # pred ID it overlaps with most; IDTP counts only frames in that binding.
+    best_pred_for_gt: dict[int, int] = {}
+    gt_to_pairs: dict[int, list[tuple[int, int]]] = {}
+    for (gid, pid), count in id_pair_counts.items():
+        gt_to_pairs.setdefault(gid, []).append((pid, count))
+    for gid, pairs in gt_to_pairs.items():
+        pairs.sort(key=lambda p: p[1], reverse=True)
+        best_pred_for_gt[gid] = pairs[0][0]
+
+    idtp = sum(
+        id_pair_counts.get((gid, pid), 0)
+        for gid, pid in best_pred_for_gt.items()
+    )
     idfn = sum(gt_track_lengths.values()) - idtp
     idfp = sum(pred_track_lengths.values()) - idtp
     idf1 = (2 * idtp) / max(2 * idtp + idfp + idfn, 1)

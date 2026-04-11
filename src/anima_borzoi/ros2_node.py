@@ -29,11 +29,18 @@ from .config import BorzoiConfig, load_config
 from .inference import FrameOutput, InferenceRuntime
 
 
-def serialize_frame_output(output: FrameOutput) -> str:
+def serialize_detections(output: FrameOutput) -> str:
     payload: dict[str, Any] = {
         "frame_index": output.frame_index,
         "rgb_detections": [asdict(det) for det in output.detections.rgb],
         "ir_detections": [asdict(det) for det in output.detections.ir],
+    }
+    return json.dumps(payload)
+
+
+def serialize_tracks(output: FrameOutput) -> str:
+    payload: dict[str, Any] = {
+        "frame_index": output.frame_index,
         "tracks": [
             {
                 "track_id": t.track_id,
@@ -48,6 +55,14 @@ def serialize_frame_output(output: FrameOutput) -> str:
     return json.dumps(payload)
 
 
+def serialize_frame_output(output: FrameOutput) -> str:
+    """Backward-compatible combined payload for tests/CLI."""
+
+    body = json.loads(serialize_detections(output))
+    body.update(json.loads(serialize_tracks(output)))
+    return json.dumps(body)
+
+
 class BorzoiNodeAdapter:
     """Backend-agnostic helper the ROS2 node uses for per-frame inference."""
 
@@ -60,6 +75,12 @@ class BorzoiNodeAdapter:
         output = self.runtime.step(self._frame_index, rgb, ir, event)
         self._frame_index += 1
         return serialize_frame_output(output)
+
+    def step_split(self, rgb: np.ndarray, ir: np.ndarray, event: np.ndarray | None) -> tuple[str, str]:
+        """Return (detections_payload, tracks_payload) for topic-specific pubs."""
+        output = self.runtime.step(self._frame_index, rgb, ir, event)
+        self._frame_index += 1
+        return serialize_detections(output), serialize_tracks(output)
 
     def reset(self) -> None:
         self.runtime.reset()
@@ -86,12 +107,15 @@ def build_ros2_node():  # pragma: no cover - rclpy not available in CI
             self.track_pub = self.create_publisher(String, "/borzoi/tracks", 10)
 
         def process_sample(self, rgb: np.ndarray, ir: np.ndarray, event: np.ndarray | None) -> None:
-            payload = self.adapter.step(rgb, ir, event)
-            msg = String()
-            msg.data = payload
-            self.det_pub.publish(msg)
-            self.track_pub.publish(msg)
+            det_payload, track_payload = self.adapter.step_split(rgb, ir, event)
+            det_msg = String()
+            det_msg.data = det_payload
+            self.det_pub.publish(det_msg)
+            track_msg = String()
+            track_msg.data = track_payload
+            self.track_pub.publish(track_msg)
 
-    rclpy.init()
+    if not rclpy.ok():
+        rclpy.init()
     node = BorzoiNode()
     return rclpy, node

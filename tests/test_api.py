@@ -46,3 +46,27 @@ def test_predict_endpoint_accepts_tri_modal_payload():
     assert body["frame_index"] == 7
     assert body["rgb_detections"] == []
     assert body["tracks"] == []
+
+
+@pytest.mark.skipif(cv2 is None, reason="fastapi + opencv required")
+def test_predict_endpoint_rejects_malformed_base64():
+    app = create_app()
+    client = TestClient(app)
+    payload = {
+        "rgb_png_base64": "%%%not-base64%%%",
+        "ir_png_base64": _png_b64((16, 16, 3)),
+    }
+    resp = client.post("/predict", json=payload)
+    assert resp.status_code == 400
+    assert "invalid base64" in resp.json()["detail"]
+
+
+@pytest.mark.skipif(cv2 is None, reason="fastapi + opencv required")
+def test_ready_endpoint_returns_503_when_dry_run():
+    app = create_app()
+    client = TestClient(app)
+    resp = client.get("/ready")
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["dry_run"] is True
+    assert body["status"] == "degraded:dry-run"
